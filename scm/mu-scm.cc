@@ -90,7 +90,7 @@ init_configuration()
 
 		switch(prop.type) {
 		case Config::Type::Boolean:
-			conf = alist_add(conf, make_symbol(mu_format("{}?", prop.name, "?")),
+			conf = alist_add(conf, make_symbol(mu_format("{}?", prop.name)),
 					 Config::decode<Config::Type::Boolean>(*val));
 			break;
 		case Config::Type::String:
@@ -148,22 +148,22 @@ init_misc()
 }
 
 static SCM
-subr_cc_log(SCM level_scm, SCM str_scm) try {
-	constexpr auto func{"cc-log"};
+subr_cc_log(SCM level_scm, SCM str_scm)
+{
+	return guarded_subr([&]()->SCM {
+		constexpr auto func{"cc-log"};
 
-	const auto level{static_cast<GLogLevelFlags>(from_scm<int>(level_scm, func, 1))};
-	if (level != G_LOG_LEVEL_CRITICAL && level != G_LOG_LEVEL_WARNING &&
-		level != G_LOG_LEVEL_INFO && level != G_LOG_LEVEL_DEBUG)
-		throw ScmError{ScmError::Id::WrongType, func, 1, level_scm, "level"};
+		const auto level{static_cast<GLogLevelFlags>(from_scm<int>(level_scm, func, 1))};
+		if (level != G_LOG_LEVEL_CRITICAL && level != G_LOG_LEVEL_WARNING &&
+			level != G_LOG_LEVEL_INFO && level != G_LOG_LEVEL_DEBUG)
+			throw ScmError{ScmError::Id::WrongType, func, 1, level_scm, "level"};
 
-	const auto str{from_scm<std::string>(str_scm, func, 2)};
+		const auto str{from_scm<std::string>(str_scm, func, 2)};
 
-	g_log("mu-scm", level, "%s", str.c_str());
+		g_log("mu-scm", level, "%s", str.c_str());
 
-	return SCM_UNSPECIFIED;
-
-} catch (const ScmError& err) {
-	err.throw_scm();
+		return SCM_UNSPECIFIED;
+	});
 }
 
 static void

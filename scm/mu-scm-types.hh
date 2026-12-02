@@ -37,8 +37,6 @@ void init_store(const Mu::Store& store);
 
 /**
  * Initialize SCM/Message support.
- *
- * @param store a store
  */
 void init_message();
 

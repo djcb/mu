@@ -21,6 +21,9 @@
 #ifndef MU_SCM_HH
 #define MU_SCM_HH
 
+#include <cstdlib>
+#include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -118,13 +121,16 @@ namespace Mu::Scm {
 	 *
 	 * An ScmError is a C++ exception that captures the information for a
 	 * Scm exception to be thrown later at some convenient moment (_after_
-	 * an orderly finishing of the block, so DTORs etc can run.)
+	 * an orderly finishing of the block, so DTORs etc can run.) See
+	 * guarded_subr().
+	 *
+	 * Note: the strings are not copied, so must be static
 	 */
 	struct ScmError {
 		enum struct Id { WrongType, WrongArg, Error };
 		ScmError(Id id, const char *subr, int pos, SCM bad_val,
 			 const char *expected):
-			id{Id::WrongType}, subr{subr}, pos(pos), bad_val{bad_val},
+			id{id}, subr{subr}, pos(pos), bad_val{bad_val},
 			expected{expected} {}
 		ScmError(const char *subr, const char *msg):
 			id{Id::Error}, subr{subr}, msg{msg} {}
@@ -132,6 +138,8 @@ namespace Mu::Scm {
 		/**
 		 * This will do a "non-local exit", ie. does not return.
 		 *
+		 * Do _not_ call this from a C++ catch-block; the non-local exit
+		 * would skip the C++ exception cleanup. Use guarded_subr().
 		 */
 		[[noreturn]] void throw_scm() const {
 			/* Enforce exhaustive switch (do _not_ add a default case) */
@@ -139,26 +147,50 @@ namespace Mu::Scm {
 #pragma GCC diagnostic error   "-Wswitch"
 			switch(id) {
 			case Id::WrongType:
-			case Id::WrongArg:
 				scm_wrong_type_arg_msg(subr, pos, bad_val, expected);
-				break;
+			case Id::WrongArg:
+				scm_misc_error(subr, "invalid ~a in position ~a: ~s",
+					       scm_list_3(scm_from_utf8_string(expected),
+							  scm_from_int(pos), bad_val));
 			case Id::Error:
-				scm_misc_error(subr, msg, SCM_BOOL_F);
-				break;
+				scm_misc_error(subr, msg, SCM_EOL);
 #pragma GCC diagnostic ignored "-Wswitch-default"
 #pragma GCC diagnostic pop
 			}
-			throw; // never reached, just to appease compiler.
+			std::abort(); // never reached
 		}
 
 	private:
-		const Id id;
+		Id id;
 		const char *subr{};
-		int pos;
-		SCM bad_val;
-		const char *expected;
-		const char *msg{};
+		int pos{};
+		SCM bad_val{SCM_BOOL_F};
+		const char *expected{""};
+		const char *msg{""};
 	};
+
+	/**
+	 * Run the body of some subr (a C++ function called from Scheme),
+	 * and convert any ScmError it throws into a Scheme error.
+	 *
+	 * The Scheme error is raised (through a non-local exit) only _after_
+	 * the C++ exception has been fully handled, so the C++ runtime's
+	 * exception-state remains consistent.
+	 *
+	 * @param body a callable returning SCM
+	 *
+	 * @return the return value of body()
+	 */
+	template<typename Body>
+	SCM guarded_subr(Body&& body) {
+		std::optional<ScmError> err;
+		try {
+			return body();
+		} catch (const ScmError& scm_err) {
+			err.emplace(scm_err);
+		}
+		err->throw_scm();
+	}
 
 
 	/**
@@ -214,7 +246,8 @@ namespace Mu::Scm {
 			::free(str);
 			return res;
 		} else if constexpr (std::is_same_v<Type, char>) {
-			ensure(SCM_CHARP(ARG), ARG, "character");
+			ensure(SCM_CHARP(ARG) && SCM_CHAR(ARG) < 0x80, ARG,
+			       "ascii character");
 			return static_cast<char>(SCM_CHAR(ARG));
 		} else if constexpr (std::is_same_v<Type, bool>) {
 			ensure(scm_is_bool(ARG), ARG, "bool");
@@ -223,12 +256,17 @@ namespace Mu::Scm {
 			ensure(scm_is_signed_integer(ARG, std::numeric_limits<Type>::min(),
 						     std::numeric_limits<Type>::max()),
 			       ARG, "integer");
-			return scm_to_int(ARG);
+			// range is checked, so this does not throw.
+			return static_cast<Type>(scm_to_signed_integer(
+				ARG, std::numeric_limits<Type>::min(),
+				std::numeric_limits<Type>::max()));
 		} else if constexpr (IsUnsignedIntegral<Type>) {
 			ensure(scm_is_unsigned_integer(ARG, std::numeric_limits<Type>::min(),
 						       std::numeric_limits<Type>::max()),
 			       ARG,  "unsigned");
-			return scm_to_uint(ARG);
+			return static_cast<Type>(scm_to_unsigned_integer(
+				ARG, std::numeric_limits<Type>::min(),
+				std::numeric_limits<Type>::max()));
 		} else  {
 			static_assert(always_false<Type>::value, "target type not supported");
 			return {};

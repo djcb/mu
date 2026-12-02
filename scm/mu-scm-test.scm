@@ -21,6 +21,14 @@
     (test-equal 50000 (assoc-ref info 'batch-size))
     (test-equal 100000000 (assoc-ref info 'max-message-size)))
 
+  ;; argument checking
+  (test-error 'wrong-type-arg (cfind 123))
+  (test-error 'misc-error (cfind "("))                  ;; invalid regexp
+  (test-error 'misc-error (mfind "" #:sort-field 'body)) ;; not sortable
+  (test-equal 19 (length (mfind "" #:sort-field 'subject)))
+  ;; time_t beyond 2038 should be accepted
+  (test-equal 0 (length (cfind "" #:after 3000000000)))
+
   (test-end "test-store"))
 
 (define (test-basic-mfind)
@@ -258,10 +266,11 @@
   (test-begin "test-options")
   (let ((opts %options))
     (test-assert (>= (length opts) 4))
-    (test-equal (assoc-ref opts 'quiet) #f)
-    (test-equal (assoc-ref opts 'debug) #f)
-    (test-equal (assoc-ref opts 'verbose) #f)
-    (test-equal (assoc-ref opts 'muhome) #f))
+    ;; use assq, so we fail for non-existent keys
+    (test-equal '(quiet? . #f) (assq 'quiet? opts))
+    (test-equal '(debug? . #f) (assq 'debug? opts))
+    (test-equal '(verbose? . #f) (assq 'verbose? opts))
+    (test-equal '(mu-home . #f) (assq 'mu-home opts)))
   (test-end "test-options"))
 
 (define (test-helpers)
