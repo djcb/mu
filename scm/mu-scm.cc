@@ -306,6 +306,21 @@ guarded(const std::function<void()>& fn)
 	return Ok();
 }
 
+/**
+ * Create a fresh user-module that uses the public interface of (mu).
+ *
+ * Scripts and expressions are evaluated in such a module, so their top-level
+ * definitions cannot override mu's bindings
+ */
+SCM
+make_user_module()
+{
+	return scm_c_eval_string_in_module(
+		"(let ((mod (make-fresh-user-module)))"
+		"  (module-use! mod (resolve-interface '(mu)))"
+		"  mod)", mu_mod);
+}
+
 } // namespace
 
 static void
@@ -458,7 +473,7 @@ run_script_trampoline(void *data)
 
 	sd.result.emplace(guarded([&]{
 
-		scm_set_current_module(mu_mod);
+		scm_set_current_module(make_user_module());
 		scm_c_primitive_load(sd.script_path.c_str());
 
 		if (!sd.run_main)
@@ -510,7 +525,7 @@ run_eval_trampoline(void *data)
 	auto& ed{*reinterpret_cast<EvalData*>(data)};
 
 	ed.result.emplace(guarded([&]{
-		scm_c_eval_string_in_module(ed.expr.c_str(), mu_mod);
+		scm_c_eval_string_in_module(ed.expr.c_str(), make_user_module());
 	}));
 
 	return nullptr;

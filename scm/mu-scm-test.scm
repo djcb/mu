@@ -245,6 +245,15 @@
       (get-string-n (make-port part #:decode? #f) 31)))
   (test-end "test-message-rfc822-part"))
 
+;; scripts are eval'd in their own module, so this shouldn't break:
+(define (path . _) "/non-existent")
+
+(define (test-user-module)
+  (test-begin "test-user-module")
+  (test-equal "Motörhead" (header (car (mfind "from:testmu@testmu.xx")) "Subject"))
+  (test-assert (label? (car (mfind "label:performance")) "performance"))
+  (test-end "test-user-module"))
+
 (define (test-options)
   (test-begin "test-options")
   (let ((opts %options))
@@ -298,6 +307,7 @@
       (test-match-contact)
       (test-message-new)
       (test-message-rfc822-part)
+      (test-user-module)
       (test-options)
       (test-helpers)
 

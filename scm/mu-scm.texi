@@ -933,6 +933,21 @@ For example:
 => ("foo" "bar")
 @end lisp
 
+@deffn {Scheme Procedure} label? message labels
+@end deffn
+Check whether @code{message} has any of the given labels. @code{labels} is either
+a single label (a string) or a list of labels.
+
+Return @code{#t} if the message has any of the labels, @code{#f} otherwise.
+
+For example:
+@lisp
+(label? msg "foo")
+=> #t
+(label? msg '("bar" "cuux"))
+=> #t
+@end lisp
+
 @deffn {Scheme Procedure} match-label? message regexp
 @end deffn
 

@@ -55,6 +55,7 @@
 	    subject
 
 	    labels
+	    label?
             match-label?
 
             tags
@@ -461,7 +462,7 @@ RX can be either a string or a regex object."
 
 (define-method (match-label? (message <message>) regexp)
   "Do the message's labels match regular expression REGEXP?
-LABS is either a label or a list of labels."
+REGEXP is either a string or a regexp object."
   (match-strlist? (labels message) regexp))
 
 (define-method (tags (message <message>))
