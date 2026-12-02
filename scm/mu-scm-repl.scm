@@ -23,7 +23,7 @@
 (module-use! (resolve-module '(guile-user)) (resolve-module '(mu)))
 
 ;; when a socket path is defined, listen on it (blocking)
-;; after printing UNIX-CONNECT:<socket-file>\n on stdout
+;; after printing <socket-file>\n on stdout
 (let ((socket-path (getenv "MU_SCM_SOCKET_PATH")))
   (when socket-path
     (info "listening on domain socket ~a" socket-path)

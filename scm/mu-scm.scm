@@ -689,7 +689,7 @@ The query is mandatory, the other (keyword) arguments are optional.
     #:store       %default-store. Leave at default.
     #:related?    include related messages?  Default: false
     #:skip-dups?  skip duplicates? Default: false
-    #:sort-field? field to sort by, a symbol. Default: date
+    #:sort-field  field to sort by, a symbol. Default: date
     #:reverse?    sort in descending order (z-a)
     #:max-results max. number of matches. Default: false (unlimited))."
     (map (lambda (data)
@@ -857,8 +857,8 @@ UTC time.
 (define (mlog level frmstr . args)
   "Log to the mu logger.
 
-LEVEL is the logging-level, a symbol one of:
-  debug, info, warning, critical
+LEVEL is the logging-level, one of:
+  level-debug, level-info, level-warning, level-critical
 
 FRMSTR is a format string like `(format)', and the ARGS are the parameters for
 that format string."
