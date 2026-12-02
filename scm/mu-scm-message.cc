@@ -179,7 +179,8 @@ subr_cc_message_plist(SCM message_scm) try {
  *
  * @return a list of MIME parts, each is a pair
  *   ( mime-obj . alist )
- * where the mime-obj is the GMimeObject* as a foreign-object,
+ * where the mime-obj is the GMimeObject* as a foreign-object (a GMimePart,
+ * GMimeMessagePart, ...),
  * and alist is an association list describing the part.
  */
 static SCM
@@ -192,10 +193,11 @@ subr_cc_message_parts(SCM message_scm) try {
 
 	SCM parts_scm{SCM_EOL};
 	for (size_t idx = 0; idx != parts.size(); ++idx) {
-		auto part{parts[idx]};
-		auto mime_part{GMIME_PART(part.mime_object().object())};
-		SCM mime_part_scm{to_scm(mime_part)};
-		SCM alist_scm{to_scm(idx, parts[idx])};
+		// note: not all parts are GMimeParts; e.g. message/rfc822
+		// parts are GMimeMessageParts.
+		const auto& part{parts[idx]};
+		SCM mime_part_scm{to_scm(GMIME_OBJECT(part.mime_object().object()))};
+		SCM alist_scm{to_scm(idx, part)};
 		SCM item{scm_cons(mime_part_scm, alist_scm)};
 
 		parts_scm = scm_cons(item, parts_scm);

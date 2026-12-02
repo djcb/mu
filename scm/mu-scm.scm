@@ -245,7 +245,7 @@ This is specific for message plists."
  '<mime-part>
  "A <mime-part> represents the information about a message's MIME-part.
 It has a few slots:
-  - cc-mimepart: a 'foreign object' wrapping a GMimePart*
+  - cc-mimepart: a 'foreign object' wrapping a GMimeObject* (usually a GMimePart)
   - alist: the association-list representation of the MIME-part.")
 
 (define* (make-port mime-part #:key (content-only? #t) (decode? #t))

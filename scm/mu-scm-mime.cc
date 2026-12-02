@@ -92,13 +92,13 @@ make_mime_stream_port_type()
 	return ptype;
 }
 
-static GMimePart*
-part_from_scm(SCM scm, const char *func, int pos)
+static GMimeObject*
+object_from_scm(SCM scm, const char *func, int pos)
 {
 	if (!SCM_IS_A_P(scm, mime_part_type))
 		throw ScmError{ScmError::Id::WrongType, func, pos, scm, "mime-part"};
 
-	return GMIME_PART(reinterpret_cast<GMimePart*>(scm_foreign_object_ref(scm, 0)));
+	return GMIME_OBJECT(reinterpret_cast<GMimeObject*>(scm_foreign_object_ref(scm, 0)));
 }
 
 static GMimeStream*
@@ -125,7 +125,7 @@ get_decoded_stream(GMimePart *part)
 }
 
 static GMimeStream*
-get_stream(GMimePart *part, bool content_only)
+get_stream(GMimeObject *obj, bool content_only)
 {
 	auto stream = g_mime_stream_mem_new();
 	if (!stream)
@@ -134,11 +134,9 @@ get_stream(GMimePart *part, bool content_only)
 
 	ssize_t res{};
 	if (content_only)  // content-only
-		res = g_mime_object_write_content_to_stream(
-			GMIME_OBJECT(part), {}, stream);
+		res = g_mime_object_write_content_to_stream(obj, {}, stream);
 	else // with headers
-		res = g_mime_object_write_to_stream(
-			GMIME_OBJECT(part), {}, stream);
+		res = g_mime_object_write_to_stream(obj, {}, stream);
 
 	if (res < 0) {
 		g_object_unref(stream);
@@ -167,15 +165,18 @@ subr_make_mime_stream_port(SCM mime_part_scm, SCM content_only_scm,
 	constexpr auto func{"make-mime-stream-port"};
 	GMimeStream *stream{};
 	try {
-		auto part = part_from_scm(mime_part_scm, func, 1);
+		auto obj = object_from_scm(mime_part_scm, func, 1);
 		const auto content_only{from_scm<bool>(content_only_scm,
 						       func, 2)};
 		const auto decode{from_scm<bool>(decode_scm,
 						 func, 3)};
-		if (decode)
-			stream = get_decoded_stream(part);
+		// only leaf parts have (transfer-)encoded content to
+		// decode; for others (e.g., message/rfc822 parts), just
+		// get the content.
+		if (decode && GMIME_IS_PART(obj))
+			stream = get_decoded_stream(GMIME_PART(obj));
 		else
-			stream = get_stream(part, content_only);
+			stream = get_stream(obj, decode || content_only);
 
 		if (const auto res = g_mime_stream_reset(stream); res != 0)
 			throw ScmError{func, "failed to reset stream"};
@@ -193,9 +194,9 @@ subr_make_mime_stream_port(SCM mime_part_scm, SCM content_only_scm,
 
 
 SCM
-Mu::Scm::to_scm(GMimePart *part)
+Mu::Scm::to_scm(GMimeObject *obj)
 {
-	return scm_make_foreign_object_1(mime_part_type, g_object_ref(part));
+	return scm_make_foreign_object_1(mime_part_type, g_object_ref(obj));
 }
 
 SCM
@@ -251,8 +252,8 @@ Mu::Scm::init_mime()
 		scm_list_1(make_symbol("data")),
 		[](SCM scm) { // finalizer
 			g_object_unref(
-				GMIME_PART(reinterpret_cast<GMimePart*>(
-						   scm_foreign_object_ref(scm, 0))));
+				GMIME_OBJECT(reinterpret_cast<GMimeObject*>(
+						     scm_foreign_object_ref(scm, 0))));
 		});
 
 	mime_stream_port_type = make_mime_stream_port_type();

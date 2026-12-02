@@ -229,6 +229,22 @@
     ;;(write-to-file (list-ref (mime-parts msg) 1))
     (test-end "test-message-new")))
 
+(define (test-message-rfc822-part)
+  ;; message/rfc822 parts are not GMimeParts; check we handle them.
+  (test-begin "test-message-rfc822-part")
+  (let* ((msg (make-message (format #f "~a/testdir2/wom_bat/cur/rfc822.1"
+				    (getenv "MU_TESTDATADIR"))))
+	 (parts (mime-parts msg))
+	 (part (list-ref parts 1)))
+    (test-equal 2 (length parts))
+    (test-equal "message/rfc822" (assoc-ref (mime-part->alist part) 'content-type))
+    (test-equal "hopjesvla.eml" (filename part))
+    (test-equal "Return-Path: <cuux@example.com>"
+      (get-string-n (make-port part) 31))
+    (test-equal "Return-Path: <cuux@example.com>"
+      (get-string-n (make-port part #:decode? #f) 31)))
+  (test-end "test-message-rfc822-part"))
+
 (define (test-options)
   (test-begin "test-options")
   (let ((opts %options))
@@ -281,6 +297,7 @@
       (test-message-labels)
       (test-match-contact)
       (test-message-new)
+      (test-message-rfc822-part)
       (test-options)
       (test-helpers)
 
