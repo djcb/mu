@@ -39,6 +39,8 @@ datadir   = prefixdir / get_option('datadir')
 mandir    = prefixdir / get_option('mandir')
 infodir   = prefixdir / get_option('infodir')
 
+build_aux = meson.project_source_root() / 'build-aux'
+
 svgicondir = datadir / 'icons' / 'hicolor' / 'scalable' / 'apps'
 muiconpath = svgicondir / 'mu-icon.svg'
 
@@ -60,18 +62,13 @@ cxx= meson.get_compiler('cpp')
 extra_flags = [
   '-Wno-unused-parameter',
   '-Wno-cast-function-type',
-  '-Wformat-security',
   '-Wformat=2',
   '-Wstack-protector',
   '-fstack-protector-strong',
-  '-Wno-switch-enum',
-  # assuming these are false alarm... (in fmt, with gcc13):
-  '-Wno-array-bounds',
-  '-Wno-stringop-overflow']
+  '-Wno-switch-enum']
 
 if (cxx.get_id() == 'clang')
   extra_flags += [
-    '-Wc11-extensions',
     '-Wno-keyword-macro',
     '-Wno-deprecated-volatile',
     '-Wno-unknown-warning-option',
@@ -82,7 +79,7 @@ extra_cpp_flags= [
   '-Wno-volatile'
 ]
 
-if get_option('buildtype') == 'debug'
+if get_option('debug')
   extra_flags += [
     '-D_GLIBCXX_ASSERTIONS',
     '-ggdb',
@@ -97,21 +94,18 @@ add_project_arguments(cxx.get_supported_arguments(extra_flags + extra_cpp_flags)
 # https://github.com/djcb/mu/issues/2347
 cxx.check_header('charconv', required:true)
 
-build_aux =  meson.project_source_root() / 'build-aux'
 ################################################################################
 # derived date values (based on 'mu-date'); used in docs
 # we can't use the 'date' because MacOS 'date' is incompatible with GNU's.
 pdate=find_program(build_aux / 'date.py')
 env = environment()
 env.set('LANG', 'C')
-mu_day_month_year = run_command(pdate, mu_date, '%d %B %Y',
-                                check:true, capture:true,
-                                env: env).stdout().strip()
-mu_month_year = run_command(pdate, mu_date, '%B %Y',
-                            check:true, capture:true,
-                            env: env).stdout().strip()
-mu_year = run_command(pdate, mu_date, '%Y',
-                      check:true, capture:true, env: env).stdout().strip()
+mu_dates = run_command(pdate, mu_date, '%d %B %Y\t%B %Y\t%Y',
+                       check:true, capture:true,
+                       env: env).stdout().strip().split('\t')
+mu_day_month_year = mu_dates[0]
+mu_month_year     = mu_dates[1]
+mu_year           = mu_dates[2]
 
 ################################################################################
 # config.h setup
@@ -153,7 +147,7 @@ foreach f : functions
   endif
 endforeach
 
-if cc.has_function('wordexp')
+if cc.has_header_symbol('wordexp.h', 'wordexp')
   config_h_data.set('HAVE_WORDEXP_H',1)
 else
   message('no wordexp, no command-line option expansion')
@@ -176,10 +170,8 @@ if get_option('tests').allowed()
   # only needed for tests
   cp=find_program('cp')
   ln=find_program('ln')
-  rm=find_program('rm')
 
   config_h_data.set_quoted('CP_PROGRAM',   cp.full_path())
-  config_h_data.set_quoted('RM_PROGRAM',   rm.full_path())
   config_h_data.set_quoted('LN_PROGRAM',   ln.full_path())
 
   testmaildir= meson.project_source_root() / 'testdata'
@@ -252,9 +244,6 @@ endif
 if host_machine.system() == 'linux'
   config_h_data.set('MAYBE_USE_JOURNAL', 1)
 endif
-if cc.has_function('g_log_writer_syslog',dependencies: glib_dep)
-  config_h_data.set('MAYBE_USE_SYSLOG', 1)
-endif
 
 #
 # use CLD2 (Compact Language Detector2) if we can find it. When explicitly
@@ -262,7 +251,8 @@ endif
 if get_option('cld2').disabled()
   cld2_dep = dependency('', required: false)
 else
-  cld2_dep = cxx.find_library('cld2', required: false)
+  cld2_dep = cxx.find_library('cld2', required: false,
+                             has_headers: ['cld2/public/compact_lang_det.h'])
   if not cld2_dep.found() and get_option('cld2').enabled()
     cld2_dep = subproject('cld2').get_variable('cld2_dep')
   endif
@@ -325,11 +315,17 @@ endif
 #
 # guile
 #
-guile_required=get_option('guile').enabled() or get_option('scm').enabled()
-guile_dep = dependency('guile-3.0', required: guile_required)
+if get_option('scm').disabled() and get_option('guile').disabled()
+  guile_dep = dependency('', required: false)
+else
+  guile_required=get_option('guile').enabled() or get_option('scm').enabled()
+  guile_dep = dependency('guile-3.0', required: guile_required)
+endif
+build_scm   = guile_dep.found() and get_option('scm').allowed()
+build_guile = guile_dep.found() and get_option('guile').allowed()
 
 # allow for a custom guile-extension-dir (for old-style guile-support)
-if guile_dep.found() and get_option('guile').allowed()
+if build_guile
   custom_guile_xd=get_option('guile-extension-dir')
   if custom_guile_xd == ''
     guile_extension_dir = guile_dep.get_variable(pkgconfig: 'extensiondir')
@@ -341,27 +337,23 @@ if guile_dep.found() and get_option('guile').allowed()
 endif
 
 makeinfo=find_program(['makeinfo'], required:false)
+install_info=find_program(['install-info'], required:false)
+install_info_script=build_aux / 'meson-install-info.sh'
 if not makeinfo.found()
   message('makeinfo (texinfo) not found; not building info documentation')
-else
-  install_info=find_program(['install-info'], required:false)
-  if not install_info.found()
-    message('install-info not found')
-  else
-    install_info_script=build_aux / 'meson-install-info.sh'
-  endif
+elif not install_info.found()
+  message('install-info not found')
 endif
 
 # readline. annoyingly, macos has an incompatible libedit claiming to be
 # readline. this is only a dev/debug convenience for the mu4e repl.
-if get_option('readline').enabled()
-  readline_dep = dependency('readline', version:'>= 8.0')
+readline_dep = dependency('readline', version:'>= 8.0',
+                          required: get_option('readline'))
+if readline_dep.found()
   config_h_data.set('HAVE_LIBREADLINE', 1)
   config_h_data.set('HAVE_READLINE_READLINE_H', 1)
   config_h_data.set('HAVE_READLINE_HISTORY', 1)
   config_h_data.set('HAVE_READLINE_HISTORY_H', 1)
-else
-  readline_dep=declare_dependency() # dummy
 endif
 
 ################################################################################
@@ -395,26 +387,19 @@ subdir('lib')
 mu_scm_dep = declare_dependency()
 
 # this must happen _after_ subdir('lib')
-if guile_dep.found()
+# modern guile support
+config_h_data.set('BUILD_SCM', build_scm ? 1 : 0)
+if build_scm
+  subdir('scm')
+endif
 
-  # modern guile support
-  if get_option('scm').allowed()
-    config_h_data.set('BUILD_SCM', 1)
-    subdir('scm')
-  else
-    config_h_data.set('BUILD_SCM', 0)
-  endif
-
-  # old-style guile-support (deprecated)
-  if get_option('guile').allowed()
-    message('old-style guile support is deprecated')
-    config_h_data.set('BUILD_GUILE', 1)
-    config_h_data.set_quoted('GUILE_BINARY',
+# old-style guile-support (deprecated)
+if build_guile
+  message('old-style guile support is deprecated')
+  config_h_data.set('BUILD_GUILE', 1)
+  config_h_data.set_quoted('GUILE_BINARY',
                            guile_dep.get_variable(pkgconfig: 'guile'))
-    subdir('guile')
-  endif
-else
-      config_h_data.set('BUILD_SCM', 0)
+  subdir('guile')
 endif
 
 subdir('mu')
@@ -430,7 +415,10 @@ else
   message('emacs not found; not pre-compiling mu4e / generating man-pages')
 endif
 
-config_h_data.set_quoted('MU_PROGRAM', mu.full_path())
+if get_option('tests').allowed()
+  # only needed for tests
+  config_h_data.set_quoted('MU_PROGRAM', mu.full_path())
+endif
 ################################################################################
 
 ################################################################################
@@ -461,12 +449,12 @@ dep_summary += {'tl-optional': tl_optional_dep.version() +
 summary(dep_summary, section: 'Dependencies')
 
 summary({'language detection (cld2)'    : cld2_dep.type_name() == 'internal' ? 'true (subproject)'
-                                          : cld2_dep.found() and get_option('cld2').allowed(),
+                                          : cld2_dep.found(),
          'lockdown-helpers'             : lockdown_helper_dep.found(),
          'pdf-extraction'               : poppler_dep.found(),
-         'scm scripting'                : guile_dep.found() and get_option('scm').allowed(),
-         'guile (old-style, deprecated)': guile_dep.found() and get_option('guile').allowed(),
-         'readline'                     : get_option('readline').enabled(),
+         'scm scripting'                : build_scm,
+         'guile (old-style, deprecated)': build_guile,
+         'readline'                     : readline_dep.found(),
          'tests'                        : get_option('tests').allowed(),
          'info docs (makeinfo)'         : makeinfo.found(),
          'mu4e, man-pages (emacs)'      : emacs.found()},

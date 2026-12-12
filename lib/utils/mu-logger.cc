@@ -134,12 +134,9 @@ log_system(GLogLevelFlags level, const GLogField* fields, gsize n_fields, gpoint
 		return res;
 #endif /*MAYBE_USE_JOURNAL*/
 
-#ifdef MAYBE_USE_SYSLOG
-	/* since glib 2.80 */
 	res = g_log_writer_syslog(level, fields, n_fields, user_data);
 	if (res == G_LOG_WRITER_HANDLED)
 		return res;
-#endif /*MAYBE_USE_SYSLOG*/
 
 	return res = log_file(level, fields, n_fields, user_data);
 }
