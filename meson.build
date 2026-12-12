@@ -436,12 +436,6 @@ config_h_data.set_quoted('MU_PROGRAM', mu.full_path())
 ################################################################################
 # write-out config.h
 configure_file(output : 'config.h', configuration : config_h_data)
-
-if gmime_dep.version() == '3.2.13'
-  warning('gmime version 3.2.13 detected, which has a decoding bug')
-  warning('See: https://github.com/jstedfast/gmime/issues/133')
-endif
-
 ################################################################################
 # summary
 summary({'prefix'       : prefixdir,
@@ -488,6 +482,21 @@ summary({'bash' : get_option('bash-completion').allowed(),
          'fish' : get_option('fish-completion').allowed(),
          'zsh'  : get_option('zsh-completion').allowed()},
         section: 'Completion', bool_yn: true)
+
+#
+# Any warnings come now. This is still printed before the summary
+# (with meson 1.12.1 at least)
+
+if gmime_dep.version() == '3.2.13'
+  warning('GMime version 3.2.13 detected, which has a decoding bug')
+  warning('See: https://github.com/jstedfast/gmime/issues/133')
+endif
+
+# warn about Xapian with important bug.
+if xapver == '2.2.0'
+  warning('Xapian 2.2.0 detected, which has a querying bug')
+  warning('Please upgrade to 2.2.1 or later as soon as possible')
+endif
 
 # Local Variables:
 # indent-tabs-mode: nil
