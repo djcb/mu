@@ -54,10 +54,22 @@ jobs:
         run: |
           brew install meson ninja libgpg-error pkg-config glib gmime xapian guile emacs texinfo
 
+      # Xapian 2.2.0 has a querying bug that breaks our unit tests; we cannot
+      # easily pin e.g. Homebrew's xapian, so still build, but skip the tests.
+      - name: check-xapian
+        run: |
+          xapver=$(pkg-config --modversion xapian-core)
+          echo "xapian-core version: ${xapver}"
+          if [ "${xapver}" = "2.2.0" ]; then
+            echo "::warning::Xapian 2.2.0 has a querying bug; skipping tests"
+            echo "SKIP_TESTS=true" >> "$GITHUB_ENV"
+          fi
+
       - name: build
         env:
           MESON_FLAGS: ${{ matrix.meson_flags }}
         run: make
 
       - name: test
+        if: env.SKIP_TESTS != 'true'
         run: make test-verbose-if-fail
