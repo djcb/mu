@@ -456,17 +456,12 @@ test_guess_nick()
 {
 	NickMap nicks;
 
-	g_assert_cmpstr(guess_nick(Contact{"foo@example.com", "Foo Bar"}, nicks).c_str(),
-			==, "FooB");
-	g_assert_cmpstr(guess_nick(Contact{"foo2@example.com", "Foo Bar"}, nicks).c_str(),
-			==, "FooB2");
-	g_assert_cmpstr(guess_nick(Contact{"foo3@example.com", "Foo Bar"}, nicks).c_str(),
-			==, "FooB3");
+	assert_equal(guess_nick(Contact{"foo@example.com", "Foo Bar"}, nicks), "FooB");
+	assert_equal(guess_nick(Contact{"foo2@example.com", "Foo Bar"}, nicks), "FooB2");
+	assert_equal(guess_nick(Contact{"foo3@example.com", "Foo Bar"}, nicks), "FooB3");
 
-	g_assert_cmpstr(guess_nick(Contact{"cuux@example.com", "Cuux"}, nicks).c_str(),
-			==, "Cuux");
-	g_assert_cmpstr(guess_nick(Contact{"bar@example.com", ""}, nicks).c_str(),
-			==, "bar");
+	assert_equal(guess_nick(Contact{"cuux@example.com", "Cuux"}, nicks), "Cuux");
+	assert_equal(guess_nick(Contact{"bar@example.com", ""}, nicks), "bar");
 }
 
 static void
