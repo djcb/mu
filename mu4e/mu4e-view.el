@@ -825,6 +825,9 @@ This is useful for advising some Gnus-functionality that does not work in mu4e."
     (define-key map (kbd "RET")  #'mu4e-scroll-up)
     (define-key map (kbd "<backspace>") #'mu4e-scroll-down)
 
+    (define-key map (kbd "C-j") #'mu4e-scroll-up)
+    (define-key map (kbd "C-k") #'mu4e-scroll-down)
+
     ;; navigation between messages
     (define-key map "p" #'mu4e-headers-prev)
     (define-key map "n" #'mu4e-headers-next)
@@ -895,6 +898,16 @@ This is useful for advising some Gnus-functionality that does not work in mu4e."
     (set-keymap-parent map button-buffer-map)
     map)
   "Keymap for mu4e-view mode.")
+
+(defvar-keymap mu4e-view-mode-repeat-map
+  :doc "Repeat map for some `mu4e-view-mode' commands."
+  :repeat t
+  ;; movement
+  "j" #'mu4e-scroll-up
+  "k" #'mu4e-scroll-down
+  ;; split-view grow/shrink
+  "+" #'mu4e-headers-split-view-grow
+  "-" #'mu4e-headers-split-view-shrink)
 
 (easy-menu-define mu4e-view-mode-menu
   mu4e-view-mode-map "Menu for mu4e's view mode."

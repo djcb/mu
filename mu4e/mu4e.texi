@@ -610,7 +610,7 @@ Thus, we could use something like:
 (setq mu4e-get-mail-command
   (lambda ()
     (if (zerop (shell-command "nm-online -q"))
-		"mbsync -a"
+                "mbsync -a"
                 "true")))
 @end lisp
 
@@ -1523,11 +1523,12 @@ n,p          view the next, previous message
 },{          move to the next, previous thread
 y            select the headers view (if visible)
 
-RET          scroll down
+RET,C-j      scroll down line
+S-SPC,C-k    scroll up line
+SPC          scroll down line, if at end, move to next message
+
 M-RET        open URL at point / attachment at point
 
-SPC          scroll down, if at end, move to next message
-S-SPC        scroll up
 
 searching
 ---------
