@@ -82,6 +82,10 @@ future.
   https://github.com/djcb/mu/issues/2901 Note that you can already limit the
   number of addresses or hide them completely.
 
+- Make flag-change for duplicate messages optional (~--update-dups~ is currently
+  implicitly set in mu-server)
+  https://github.com/djcb/mu/issues/2972
+
 * Done
 
 ** DONE Perhaps better support file names with commas.. perhaps temporarily add some
