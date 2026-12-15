@@ -343,7 +343,18 @@ for BUFFER-OR-NAME to be displayed in."
                               display-buffer-same-window))))
          (arg `((,@window-action)
                 ,@window-size
-                ,direction)))
+                ,direction))
+         ;; with larger minimums, won't split a small headers window, but reuses
+         ;; the neighbor (#2973)
+         (split (cdr direction))
+         (window-min-height (if split
+                                (max window-min-height
+                                     (1+ mu4e-headers-visible-lines))
+                              window-min-height))
+         (window-min-width (if split
+                               (max window-min-width
+                                    mu4e-headers-visible-columns)
+                             window-min-width)))
     (funcall (if select #'pop-to-buffer #'display-buffer)
              buffer-name
              arg)))
