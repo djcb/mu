@@ -1058,7 +1058,11 @@ This works for `multipart/alternative' messages, by pressing the
 corresponding Gnus button in the buffer. Return non-nil if there
 were alternatives to toggle."
   (when-let* ((html-part (mu4e--view-mime-handle "text/html"))
-              ((mu4e--view-mime-handle "text/plain")))
+              ((mu4e--view-mime-handle "text/plain"))
+              ;; `gnus-mime-inline-part' needs a button for the part; there
+              ;; is none when e.g. the text/plain is merely an attachment.
+              ((text-property-any (point-min) (point-max)
+                                  'gnus-data (cdr html-part))))
     (save-excursion
       (let ((inhibit-read-only t)
             (mm-text-html-renderer
