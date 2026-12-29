@@ -32,7 +32,7 @@
    - Based on ~libpoppler~, extract text from PDF documents, and include as
      "embedded" text, and searchable, so e.g.
      #+begin_example
-     mu find rumpelstiltskin
+     $ mu find rumpelstiltskin
      #+end_example
      would match messages that contain a PDF with that string.
 
@@ -51,7 +51,8 @@
      ~mu info store~ to see whether extraction is supported and/or enabled.
 
      You need to re-initialize (~mu init~) and re-index your messages for the PDFs
-     in your messages to appear in ~mu~, in the ~embed:~ field (1.14.5)
+     in your messages to appear in ~mu~, in the ~embed:~ field, which is part of the
+     fields that are matched automatically (without explicit field) (1.14.5)
 
 *** mu4e
 
