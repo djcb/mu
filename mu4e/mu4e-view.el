@@ -36,6 +36,7 @@
 (require 'epa)
 (require 'epg)
 (require 'thingatpt)
+(require 'text-property-search)
 (require 'shr)
 
 (require 'mu4e-actions)
@@ -1052,24 +1053,37 @@ pertinence, i.e. the first match is the most important one."
               (equal (mm-handle-media-type (cdr handle)) media-type))
             gnus-article-mime-handle-alist))
 
+(defun mu4e--view-alternative-button-pos (handle)
+  "Get position of the multipart/alternative button for HANDLE.
+Return nil if there is no such button."
+  (save-excursion
+    (goto-char (point-min))
+    (let (match)
+      (while (and (setq match (text-property-search-forward
+                               'gnus-data handle #'eq))
+                  (eq (get-text-property (prop-match-beginning match)
+                                         'article-type)
+                      'annotation)))
+      (and match (prop-match-beginning match)))))
+
 (defun mu4e--view-toggle-html-alternative ()
   "Toggle between the HTML and plain-text alternatives, using Gnus.
 This works for `multipart/alternative' messages, by pressing the
-corresponding Gnus button in the buffer. Return non-nil if there
-were alternatives to toggle."
+Gnus button for the alternative that is not currently shown. Return
+non-nil if there were alternatives to toggle."
   (when-let* ((html-part (mu4e--view-mime-handle "text/html"))
-              ((mu4e--view-mime-handle "text/plain"))
-              ;; `gnus-mime-inline-part' needs a button for the part; there
-              ;; is none when e.g. the text/plain is merely an attachment.
-              ((text-property-any (point-min) (point-max)
-                                  'gnus-data (cdr html-part))))
+              (text-part (mu4e--view-mime-handle "text/plain"))
+              ;; no button when e.g. the text/plain is merely an attachment
+              ;; rather than an alternative.
+              (button (mu4e--view-alternative-button-pos
+                       (cdr (if (mu4e--view-html-displayed-p)
+                                text-part html-part)))))
     (save-excursion
       (let ((inhibit-read-only t)
             (mm-text-html-renderer
              (mu4e--view-html-renderer mu4e--view-message)))
-        ;; Call gnus-mime-inline-part directly, bypassing
-        ;; gnus-article-part-wrapper (avoid gnus-summary-buffer.)
-        (gnus-mime-inline-part (cdr html-part))
+        (goto-char button)
+        (gnus-article-press-button)
         ;; Only activate URLs in plain-text mode; in HTML mode the
         ;; renderer already provides its own clickable links (#2094),
         ;; so only collect them.
