@@ -467,10 +467,14 @@ html_escape_char(Context& ctx)
 		"acute",
 		"breve",
 		"caron",
+		"cedil",
 		"circ",
+		"dblac",
 		"grave",
 		"horn",
 		"macr",
+		"ogon",
+		"ring",
 		"slash",
 		"strok",
 		"tilde",
@@ -479,18 +483,32 @@ html_escape_char(Context& ctx)
 
 	struct Named { std::string_view name; std::string_view repl; };
 	constexpr auto named = std::to_array<Named>({
+		{"aelig", "æ"},
 		{"amp",	  "&"},
 		{"apos",  "'"},
+		{"edot",  "e"}, // no "dot" in accents, because of &sdot;
+		{"eth",	  "ð"},
 		{"gt",	  ">"},
+		{"idot",  "i"},
+		{"imath", "ı"},
+		{"inodot","ı"},
 		{"ldquo", "\""},
 		{"lsquo", "'"},
+		{"lstrok","ł"}, // has no decomposition, so the index keeps it
 		{"lt",	  "<"},
 		{"mdash", "-"},
 		{"nbsp",  " "},
 		{"ndash", "-"},
+		{"oelig", "œ"},
 		{"quot",  "\""},
 		{"rdquo", "\""},
 		{"rsquo", "'"},
+		{"shy",	  ""}, // invisible, may appear inside a word
+		{"szlig", "ß"},
+		{"thorn", "þ"},
+		{"zdot",  "z"},
+		{"zwj",	  ""},
+		{"zwnj",  ""},
 	});
 
 	const auto unescape=[&](std::string_view esc)->std::string {
@@ -672,6 +690,16 @@ test_entities() // entities
 			{ "AT&amp;T &lt;3", "AT&T <3"},
 			// accents are dropped
 			{ "p&aacute;gina", "pagina"},
+			{ "fran&ccedil;ais p&aring; b&aogon;k", "francais pa bak"},
+			{ "ksi&aogon;&zdot;ka &Idot;zmir", "ksiazka izmir"},
+			{ "Erd&odblac;s", "Erdos"},
+			// letters without a base-character
+			{ "stra&szlig;e c&oelig;ur &AElig;r&oslash;", "straße cœur æro"},
+			{ "&THORN;&oacute;r&eth;ur", "þorður"},
+			{ "by&lstrok; alt&imath;n alt&inodot;n", "był altın altın"},
+			// invisible characters don't split words
+			{ "Donau&shy;dampf&shy;schiff", "Donaudampfschiff"},
+			{ "a&zwnj;b&zwj;c", "abc"},
 			// numeric entities, decimal and hex
 			{ "don&#39;t don&#x2019;t", "don't don’t"},
 			{ "caf&#233;", "café"},
